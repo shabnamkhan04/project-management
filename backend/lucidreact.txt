@@ -1,0 +1,162 @@
+import React, { useEffect, useState, useContext } from 'react';
+import api from '../../services/api';
+import Notifications from '../../components/Notifications';
+import UserForm from '../../components/UserForm';
+import ProjectForm from '../../components/ProjectForm';
+import { AuthContext } from '../../contexts/AuthContext';
+import { Users, FolderKanban, BarChart3, LogOut } from 'lucide-react';
+
+export default function AdminDashboard() {
+  const [users, setUsers] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [editUser, setEditUser] = useState(null);
+  const [editProject, setEditProject] = useState(null);
+  const { user } = useContext(AuthContext);
+
+  useEffect(() => { loadData(); }, []);
+  async function loadData() {
+    const u = await api.get('/users'); setUsers(u.data);
+    const p = await api.get('/projects'); setProjects(p.data);
+  }
+
+  async function handleAddUser(data) {
+    if (editUser) await api.put(`/users/${editUser._id}`, data);
+    else await api.post('/users', { ...data, password: 'password' });
+    setEditUser(null); loadData();
+  }
+  async function handleDeleteUser(id) { await api.delete(`/users/${id}`); loadData(); }
+
+  async function handleAddProject(data) {
+    if (editProject) await api.put(`/projects/${editProject._id}`, data);
+    else await api.post('/projects', data);
+    setEditProject(null); loadData();
+  }
+  async function handleDeleteProject(id) { await api.delete(`/projects/${id}`); loadData(); }
+
+  return (
+    <div className="flex min-h-screen bg-gray-100">
+      {/* Sidebar */}
+      <aside className="w-64 bg-indigo-700 text-white flex flex-col">
+        <div className="px-6 py-4 text-2xl font-bold border-b border-indigo-500">
+          Admin Panel
+        </div>
+        <nav className="flex-1 p-4 space-y-3">
+          <div className="flex items-center space-x-2 cursor-pointer hover:bg-indigo-600 p-2 rounded">
+            <BarChart3 size={18}/> <span>Dashboard</span>
+          </div>
+          <div className="flex items-center space-x-2 cursor-pointer hover:bg-indigo-600 p-2 rounded">
+            <Users size={18}/> <span>Users</span>
+          </div>
+          <div className="flex items-center space-x-2 cursor-pointer hover:bg-indigo-600 p-2 rounded">
+            <FolderKanban size={18}/> <span>Projects</span>
+          </div>
+        </nav>
+        <div className="p-4 border-t border-indigo-500 flex items-center space-x-2 cursor-pointer hover:bg-indigo-600">
+          <LogOut size={18}/> <span>Logout</span>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-6 overflow-y-auto">
+        <header className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-gray-800">Welcome, {user?.name}</h2>
+          <Notifications />
+        </header>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div className="bg-white rounded-xl shadow p-6 text-center">
+            <h3 className="text-sm text-gray-500">Total Users</h3>
+            <p className="text-3xl font-semibold text-indigo-700">{users.length}</p>
+          </div>
+          <div className="bg-white rounded-xl shadow p-6 text-center">
+            <h3 className="text-sm text-gray-500">Total Projects</h3>
+            <p className="text-3xl font-semibold text-indigo-700">{projects.length}</p>
+          </div>
+          <div className="bg-white rounded-xl shadow p-6 text-center">
+            <h3 className="text-sm text-gray-500">Active Managers</h3>
+            <p className="text-3xl font-semibold text-indigo-700">
+              {users.filter(u => u.role === 'manager').length}
+            </p>
+          </div>
+        </div>
+
+        {/* Users Section */}
+        <section className="bg-white rounded-xl shadow p-6 mb-8">
+          <h3 className="text-xl font-semibold mb-4 text-gray-700">Manage Users</h3>
+          <UserForm onSubmit={handleAddUser} initialData={editUser} />
+          <table className="w-full border border-gray-200 mt-4">
+            <thead className="bg-gray-100 text-gray-600">
+              <tr>
+                <th className="py-2 px-4 text-left">Name</th>
+                <th className="py-2 px-4 text-left">Email</th>
+                <th className="py-2 px-4 text-left">Role</th>
+                <th className="py-2 px-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map(u => (
+                <tr key={u._id} className="border-t hover:bg-gray-50">
+                  <td className="py-2 px-4">{u.name}</td>
+                  <td className="py-2 px-4">{u.email}</td>
+                  <td className="py-2 px-4 capitalize">{u.role}</td>
+                  <td className="py-2 px-4 text-center space-x-2">
+                    <button
+                      onClick={() => setEditUser(u)}
+                      className="text-indigo-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteUser(u._id)}
+                      className="text-red-500 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        {/* Projects Section */}
+        <section className="bg-white rounded-xl shadow p-6">
+          <h3 className="text-xl font-semibold mb-4 text-gray-700">Manage Projects</h3>
+          <ProjectForm onSubmit={handleAddProject} initialData={editProject} />
+          <table className="w-full border border-gray-200 mt-4">
+            <thead className="bg-gray-100 text-gray-600">
+              <tr>
+                <th className="py-2 px-4 text-left">Name</th>
+                <th className="py-2 px-4 text-left">Description</th>
+                <th className="py-2 px-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map(p => (
+                <tr key={p._id} className="border-t hover:bg-gray-50">
+                  <td className="py-2 px-4">{p.name}</td>
+                  <td className="py-2 px-4">{p.description}</td>
+                  <td className="py-2 px-4 text-center space-x-2">
+                    <button
+                      onClick={() => setEditProject(p)}
+                      className="text-indigo-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteProject(p._id)}
+                      className="text-red-500 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  );
+}
